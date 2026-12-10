@@ -48,9 +48,9 @@ python src/deteccion_carril.py
 
 El script lee los videos de `datos/` y genera `resultados/`. Tiene tres partes:
 
-1. Muestra cada paso con el primer frame de `ruta_1.mp4`. En cada etapa imprime sus resultados y muestra una figura en una ventana, que también guarda; el script sigue al cerrarla.
-2. Compara varios umbrales de la transformada de Hough sobre los dos videos completos e imprime la tabla.
-3. Procesa los dos videos. Muestra cada uno en una ventana mientras lo procesa (con la tecla `q` se corta) y graba el resultado en `resultados/ruta_1_carril.mp4` y `resultados/ruta_2_carril.mp4`. Al final muestra las figuras del filtro de pendiente, del promedio temporal y del resultado.
+1. **Parámetros y funciones.**
+2. **Pasos intermedios.** Muestra cada paso con el primer frame de `ruta_1.mp4` y después recorre los dos videos completos para elegir los parámetros: el filtro de pendiente, el umbral de la transformada de Hough y la cantidad de frames del promedio temporal. En cada etapa imprime sus resultados y muestra una figura en una ventana, que también guarda; el script sigue al cerrarla.
+3. **Resolución (ítems A y B).** Procesa los dos videos. Muestra cada uno en una ventana mientras lo procesa (con la tecla `q` se corta), graba el resultado en `resultados/ruta_1_carril.mp4` y `resultados/ruta_2_carril.mp4` y al final muestra una figura con tres frames de cada video de salida.
 
 Sin contar el tiempo que las figuras queden abiertas, tarda alrededor de un minuto.
 
