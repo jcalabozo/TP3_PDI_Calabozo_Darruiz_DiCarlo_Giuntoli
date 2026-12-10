@@ -1,49 +1,61 @@
-# Trabajo Práctico N° 3 — Procesamiento de Imágenes I
+# Trabajo Práctico N° 3 · Procesamiento de Imágenes I
 
-Tecnicatura Universitaria en Inteligencia Artificial · FCEIA · Universidad Nacional de Rosario
+Tecnicatura Universitaria en Inteligencia Artificial · FCEIA · Universidad Nacional de Rosario  
 Procesamiento de Imágenes I (IA 4.4) · 2026, 2° semestre
 
 **Integrantes:** Josías Calabozo, Ismael Darruiz, Sebastián Di Carlo, Sharo Giuntoli
 
-El trabajo resuelve el problema planteado en la [consigna](docs/TUIA_PDI_TP3_2026_C2.pdf), la detección de carril en los videos `ruta_1.mp4` y `ruta_2.mp4`:
+El trabajo resuelve el problema de la [consigna](docs/TUIA_PDI_TP3_2026_C2.pdf), la detección de carril en los videos `ruta_1.mp4` y `ruta_2.mp4`:
 
 - **A.** Detectar el carril por el que circula el auto, a partir de las dos líneas que lo delimitan.
 - **B.** Generar y guardar cada video con las líneas del carril resaltadas en azul.
 
-## Estructura del repositorio
+## Estructura
 
 ```text
 .
-├── src/                        Código fuente
-├── datos/                      Videos de entrada provistos por la cátedra
-│   ├── ruta_1.mp4
-│   └── ruta_2.mp4
-├── docs/                       Consigna, ejemplos de la cátedra e informe
-│   ├── TUIA_PDI_TP3_2026_C2.pdf
-│   ├── ejemplo_leer_video.py   Cómo leer un video cuadro a cuadro
-│   └── ejemplo_grabar_video.py Cómo leer un video y grabar otro
+├── src/          Código fuente
+├── datos/        Videos de entrada de la cátedra
+├── resultados/   Figuras y videos generados por el script
+├── docs/         Consigna, ejemplos de la cátedra e informe
 └── README.md
 ```
 
-## Requisitos
+## Requisitos e instalación
 
 - Python 3.14
 - numpy 2.5.2
 - opencv-contrib-python 5.0.0.93
 - matplotlib 3.11.1
 
-### Instalación
-
-Desde la raíz del repositorio, en Git Bash (Windows):
+En Windows, con el lanzador `py` de python.org (Git Bash):
 
 ```bash
-python -m venv .venv
+py -3.14 -m venv .venv
 source .venv/Scripts/activate
 python -m pip install numpy==2.5.2 opencv-contrib-python==5.0.0.93 matplotlib==3.11.1
 ```
 
-En PowerShell, el entorno se activa con `.venv\Scripts\Activate.ps1`; en Linux o macOS, con `source .venv/bin/activate`.
+En PowerShell, activar con `.venv\Scripts\Activate.ps1`. En Linux o macOS, crear el entorno con `python3.14 -m venv .venv` y activarlo con `source .venv/bin/activate`.
 
 ## Ejecución
 
-Pendiente: se completa con el comando del script cuando esté resuelto el problema.
+Desde la raíz del repositorio:
+
+```bash
+python src/deteccion_carril.py
+```
+
+El script lee los videos de `datos/` y genera `resultados/`. Tiene tres partes:
+
+1. Muestra cada paso con el primer frame de `ruta_1.mp4`. En cada etapa imprime sus resultados y muestra una figura en una ventana, que también guarda; el script sigue al cerrarla.
+2. Compara varios umbrales de la transformada de Hough sobre los dos videos completos e imprime la tabla.
+3. Procesa los dos videos. Muestra cada uno en una ventana mientras lo procesa (con la tecla `q` se corta) y graba el resultado en `resultados/ruta_1_carril.mp4` y `resultados/ruta_2_carril.mp4`. Al final muestra las figuras del filtro de pendiente, del promedio temporal y del resultado.
+
+Sin contar el tiempo que las figuras queden abiertas, tarda alrededor de un minuto.
+
+## Documentación
+
+- [Informe PDF](docs/informe.pdf)
+- [Fuente del informe](docs/informe.md)
+- Ejemplos de la cátedra para leer y grabar un video: [ejemplo_leer_video.py](docs/ejemplo_leer_video.py) y [ejemplo_grabar_video.py](docs/ejemplo_grabar_video.py)
