@@ -34,7 +34,7 @@ HOUGH_HUECO_MAX = 100  # hueco máximo entre dos puntos para unirlos en un mismo
 UMBRALES_PRUEBA = [10, 20, 30, 40, 50, 60, 80]  # umbrales que se comparan para elegir el de arriba
 
 # Pendiente de un segmento del carril, en valor absoluto.
-PENDIENTE_MIN = 0.4
+PENDIENTE_MIN = 0.43
 PENDIENTE_MAX = 2.0
 
 # Promedio temporal.
@@ -51,16 +51,16 @@ ROJO = (0, 0, 255)
 COLOR_LADO = {"izquierda": VERDE, "derecha": AMARILLO, "descartado": ROJO}
 GROSOR_RECTA = 10  # grosor de las rectas del carril en el video de salida
 
+plt.rcParams["font.size"] = 16  # letra grande, porque en el informe las figuras se achican
+
 
 # --- Funciones para mostrar imágenes --------------------------------------------------
 
+# Función imshow de la Unidad 3, adaptada: por defecto dibuja en la figura actual y sin
+# barra de color, porque las figuras tienen varios paneles, y muestra las imágenes de
+# 8 bits con el rango completo, de 0 a 255.
 def imshow(img, new_fig=False, title=None, color_img=False, blocking=False, colorbar=False, ticks=False):
-    """Muestra una imagen con matplotlib (función imshow de la Unidad 3, adaptada).
-
-    Por defecto dibuja en la figura actual y sin barra de color, porque las
-    figuras tienen varios paneles, y las imágenes de 8 bits se muestran con el
-    rango completo, de 0 a 255.
-    """
+    """Muestra una imagen con matplotlib."""
     if new_fig:
         plt.figure()
     if color_img:
@@ -84,6 +84,13 @@ def mostrar_frame(frame, titulo):
     imshow(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), title=titulo, color_img=True)
 
 
+def guardar_figura(archivo):
+    """Guarda la figura actual en la carpeta de resultados y la muestra hasta que se cierre."""
+    plt.tight_layout()
+    plt.savefig(CARPETA_SALIDA / archivo, dpi=120, bbox_inches="tight")
+    plt.show()
+
+
 # --- Funciones de procesamiento -------------------------------------------------------
 
 def abrir_video(nombre):
@@ -93,6 +100,15 @@ def abrir_video(nombre):
     if not cap.isOpened():
         raise FileNotFoundError(f"No se pudo abrir el video: {ruta}")
     return cap
+
+
+def leer_frame(nombre, numero):
+    """Frame número 'numero' de un video, contando desde 0."""
+    cap = abrir_video(nombre)
+    for _ in range(numero + 1):
+        ret, frame = cap.read()
+    cap.release()
+    return frame
 
 
 def bordes_canny(frame):
@@ -147,16 +163,13 @@ def pendiente(segmento):
 
 
 def lado_del_segmento(segmento, con_filtro=True):
-    """Lado del carril al que pertenece un segmento según su pendiente, o 'descartado'.
-
-    En la imagen, la y crece hacia abajo: la línea izquierda del carril sube
-    hacia la derecha y su pendiente es negativa; la de la derecha, positiva.
-    El filtro descarta además los segmentos casi horizontales y casi verticales.
-    """
+    """Lado del carril al que pertenece un segmento según su pendiente, o 'descartado'."""
+    # En la imagen, la y crece hacia abajo: la línea izquierda del carril sube hacia la
+    # derecha y su pendiente es negativa; la de la derecha, positiva.
     m = pendiente(segmento)
     if m == 0 or m == np.inf:  # horizontal o vertical: la pendiente no tiene signo
         return "descartado"
-    if con_filtro and not PENDIENTE_MIN <= abs(m) <= PENDIENTE_MAX:
+    if con_filtro and not PENDIENTE_MIN <= abs(m) <= PENDIENTE_MAX:  # casi horizontal o casi vertical
         return "descartado"
     if m < 0:
         return "izquierda"
@@ -172,10 +185,7 @@ def contar_por_lado(segmentos):
 
 
 def recta_promedio(segmentos, lado, con_filtro=True):
-    """Recta (pendiente, ordenada al origen) de un lado: el promedio de las de sus segmentos.
-
-    Devuelve None si no hay ningún segmento de ese lado.
-    """
+    """Recta (pendiente, ordenada al origen) de un lado, promedio de las de sus segmentos, o None si no hay."""
     rectas = []
     for segmento in segmentos:
         if lado_del_segmento(segmento, con_filtro) == lado:
@@ -218,7 +228,7 @@ def dibujar_segmentos(img, segmentos):
     """Dibuja cada segmento con el color de su lado (o rojo si se descarta)."""
     for x1, y1, x2, y2 in segmentos:
         color = COLOR_LADO[lado_del_segmento((x1, y1, x2, y2))]
-        cv2.line(img, (x1, y1), (x2, y2), color, 2)
+        cv2.line(img, (x1, y1), (x2, y2), color, 3)
 
 
 def dibujar_recta(img, recta, color=AZUL, grosor=GROSOR_RECTA):
@@ -257,11 +267,9 @@ for nombre in VIDEOS:
     print(f"{nombre}: {ancho} x {alto} píxeles, {fps} frames por segundo, {n_frames} frames ({n_frames / fps:.1f} s)")
     cap.release()
 
-# --- 2.1 Frame de detalle y bordes ----------------------------------------------------
-cap = abrir_video(VIDEO_DETALLE)
-ret, frame = cap.read()
-cap.release()
-alto, ancho = frame.shape[:2]
+# --- Frame de detalle y bordes --------------------------------------------------------
+frame = leer_frame(VIDEO_DETALLE, 0)
+alto, ancho = frame.shape[:2]  # los dos videos tienen el mismo tamaño
 mitad = alto // 2  # algunas figuras muestran solo la mitad de abajo, para ver la ruta más grande
 print(f"\n=== Detalle del primer frame de {VIDEO_DETALLE} ===")
 
@@ -272,9 +280,7 @@ plt.subplot(121)
 mostrar_frame(frame, f"Primer frame de {VIDEO_DETALLE}")
 plt.subplot(122)
 imshow(bordes, title=f"Bordes de Canny ({CANNY_BAJO}, {CANNY_ALTO})")
-plt.tight_layout()
-plt.savefig(CARPETA_SALIDA / "01_bordes.png", dpi=120, bbox_inches="tight")
-plt.show()
+guardar_figura("01_bordes.png")
 
 # --- Primer intento: Hough sobre todos los bordes del frame ---------------------------
 segmentos_todo = segmentos_hough(bordes)
@@ -288,10 +294,8 @@ dibujar_segmentos(intento_1, segmentos_todo)
 for lado in LADOS:
     dibujar_recta(intento_1, recta_promedio(segmentos_todo, lado), grosor=3)
 plt.figure(figsize=(9, 5))
-mostrar_frame(intento_1, f"Hough sobre todo el frame: {len(segmentos_todo)} segmentos y su promedio por lado (azul)")
-plt.tight_layout()
-plt.savefig(CARPETA_SALIDA / "02_intento_sin_region.png", dpi=120, bbox_inches="tight")
-plt.show()
+mostrar_frame(intento_1, f"Hough sobre todo el frame: {len(segmentos_todo)} segmentos")
+guardar_figura("02_intento_sin_region.png")
 
 # --- Región de interés ----------------------------------------------------------------
 mascara = mascara_roi(alto, ancho)
@@ -306,10 +310,8 @@ plt.figure(figsize=(12, 3.5))
 plt.subplot(121)
 imshow(mascara, title="Máscara de la región de interés")
 plt.subplot(122)
-mostrar_frame(cv2.bitwise_and(frame, frame, mask=mascara), "Frame dentro de la región de interés")
-plt.tight_layout()
-plt.savefig(CARPETA_SALIDA / "03_region_de_interes.png", dpi=120, bbox_inches="tight")
-plt.show()
+mostrar_frame(cv2.bitwise_and(frame, frame, mask=mascara), "Frame dentro de la región")
+guardar_figura("03_region_de_interes.png")
 
 # --- Segundo intento: aplicar la máscara antes de Canny -------------------------------
 # Al enmascarar el frame, el contorno del trapecio pasa a ser un borde más.
@@ -340,9 +342,7 @@ plt.subplot(224)
 con_segmentos = frame.copy()
 dibujar_segmentos(con_segmentos, segmentos)
 mostrar_frame(con_segmentos[mitad:], f"Máscara después de Canny: {len(segmentos)} segmentos")
-plt.tight_layout()
-plt.savefig(CARPETA_SALIDA / "04_mascara_antes_o_despues.png", dpi=120, bbox_inches="tight")
-plt.show()
+guardar_figura("04_mascara_antes_o_despues.png")
 
 # --- Segmentos de cada lado y una recta por lado --------------------------------------
 por_lado = contar_por_lado(segmentos)
@@ -366,40 +366,25 @@ for lado in LADOS:
 
 plt.figure(figsize=(14, 4.5))
 plt.subplot(121)
-mostrar_frame(con_segmentos, "Segmentos: izquierda (verde) y derecha (amarillo)")
+mostrar_frame(con_segmentos, "Segmentos de cada lado")
 plt.subplot(122)
 mostrar_frame(dibujar_carril(frame, rectas_detalle), "Una recta por lado")
-plt.tight_layout()
-plt.savefig(CARPETA_SALIDA / "05_segmentos_y_rectas.png", dpi=120, bbox_inches="tight")
-plt.show()
+guardar_figura("05_segmentos_y_rectas.png")
 
-# --- 2.2 Los dos videos completos con cada umbral de Hough ----------------------------
-# Para cada umbral cuenta en cuántos frames falta un lado. Con el umbral elegido guarda
-# además la recta de cada frame y el frame con más segmentos descartados por su pendiente.
+# --- Los dos videos completos ---------------------------------------------------------
+# Con cada umbral de Hough cuenta en cuántos frames falta un lado, los segmentos y los
+# descartados. Con el umbral elegido guarda además los segmentos de cada frame, que
+# usan los pasos siguientes. Como los dos videos tienen el mismo tamaño, la máscara es
+# la misma.
 print(f"\nRecorriendo los dos videos completos con {len(UMBRALES_PRUEBA)} umbrales de Hough...")
-filas_umbral = []  # filas de la tabla de umbrales, que se imprime más abajo
-rectas_por_frame = {}
-altos = {}
-n_frames = {}
-caso_cantidad = 0  # frame con más segmentos descartados, en los dos videos
-caso_video = None
-caso_numero = None
-caso_frame = None
-caso_segmentos = None
+filas_umbral = []  # (video, umbral, frames sin izquierda, frames sin derecha, segmentos por frame, descartados)
+segmentos_por_frame = {}  # segmentos de cada frame con el umbral elegido
 for nombre in VIDEOS:
-    cap = abrir_video(nombre)
-    alto = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    ancho = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    mascara = mascara_roi(alto, ancho)
-    frames_sin_lado = {}
-    cantidad_segmentos = {}
-    cantidad_descartados = {}
+    conteo = {}
     for umbral in UMBRALES_PRUEBA:
-        frames_sin_lado[umbral] = {"izquierda": 0, "derecha": 0}
-        cantidad_segmentos[umbral] = 0
-        cantidad_descartados[umbral] = 0
-    rectas_por_frame[nombre] = {"izquierda": [], "derecha": []}
-    numero = 0
+        conteo[umbral] = {"sin izquierda": 0, "sin derecha": 0, "segmentos": 0, "descartados": 0}
+    segmentos_por_frame[nombre] = []
+    cap = abrir_video(nombre)
     while cap.isOpened():
         ret, frame = cap.read()
         if not ret:
@@ -407,48 +392,58 @@ for nombre in VIDEOS:
         bordes_roi = bordes_en_roi(frame, mascara)
         for umbral in UMBRALES_PRUEBA:
             segmentos = segmentos_hough(bordes_roi, umbral)
-            descartados = contar_por_lado(segmentos)["descartado"]
-            cantidad_segmentos[umbral] += len(segmentos)
-            cantidad_descartados[umbral] += descartados
+            por_lado = contar_por_lado(segmentos)
+            conteo[umbral]["segmentos"] += len(segmentos)
+            conteo[umbral]["descartados"] += por_lado["descartado"]
             for lado in LADOS:
-                recta = recta_promedio(segmentos, lado)
-                if recta is None:
-                    frames_sin_lado[umbral][lado] += 1
-                elif umbral == HOUGH_UMBRAL:
-                    rectas_por_frame[nombre][lado].append(recta)
-            if umbral == HOUGH_UMBRAL and descartados > caso_cantidad:
-                caso_cantidad = descartados
-                caso_video = nombre
-                caso_numero = numero
-                caso_frame = frame.copy()
-                caso_segmentos = segmentos
-        numero += 1
+                if por_lado[lado] == 0:  # en este frame, ese lado se queda sin recta
+                    conteo[umbral]["sin " + lado] += 1
+            if umbral == HOUGH_UMBRAL:
+                segmentos_por_frame[nombre].append(segmentos)
     cap.release()
-    altos[nombre] = alto
-    n_frames[nombre] = numero
+    total = len(segmentos_por_frame[nombre])
     for umbral in UMBRALES_PRUEBA:
-        filas_umbral.append(f"{nombre:6s}  {umbral:6d}  {frames_sin_lado[umbral]['izquierda']:20d}  "
-                            f"{frames_sin_lado[umbral]['derecha']:18d}  {cantidad_segmentos[umbral] / numero:19.1f}  "
-                            f"{cantidad_descartados[umbral]:11d}")
+        c = conteo[umbral]
+        filas_umbral.append((nombre, umbral, c["sin izquierda"], c["sin derecha"],
+                             c["segmentos"] / total, c["descartados"]))
 
 # --- Rectas de cada frame con el umbral elegido ---------------------------------------
 print(f"\n=== Rectas de cada frame con el umbral elegido ({HOUGH_UMBRAL}) ===")
+rectas_por_frame = {}  # por video y por lado, la recta de cada frame
 for nombre in VIDEOS:
+    rectas_por_frame[nombre] = {"izquierda": [], "derecha": []}
+    for segmentos in segmentos_por_frame[nombre]:
+        for lado in LADOS:
+            recta = recta_promedio(segmentos, lado)
+            if recta is not None:
+                rectas_por_frame[nombre][lado].append(recta)
     rectas_video = rectas_por_frame[nombre]
-    print(f"{nombre}: recta izquierda en {len(rectas_video['izquierda'])} de {n_frames[nombre]} frames, "
-          f"derecha en {len(rectas_video['derecha'])}")
+    print(f"{nombre}: recta izquierda en {len(rectas_video['izquierda'])} de {len(segmentos_por_frame[nombre])} "
+          f"frames, derecha en {len(rectas_video['derecha'])}")
     for lado in LADOS:
-        pendientes = [recta[0] for recta in rectas_video[lado]]
-        print(f"  {lado}: pendiente de {min(pendientes):.2f} a {max(pendientes):.2f}")
+        x_abajo = [x_en(recta, alto) for recta in rectas_video[lado]]
+        print(f"  {lado}: x en el borde inferior de {min(x_abajo):.0f} a {max(x_abajo):.0f}")
     # Punto donde se cruzan las dos rectas promedio de todo el video.
     m_izq, b_izq = np.mean(rectas_video["izquierda"], axis=0)
     m_der, b_der = np.mean(rectas_video["derecha"], axis=0)
     x_cruce = (b_der - b_izq) / (m_izq - m_der)
     y_cruce = m_izq * x_cruce + b_izq
     print(f"  cruce de las rectas: x = {x_cruce:.0f}, y = {y_cruce:.0f} "
-          f"(lado de arriba de la región: y = {int(ROI_Y_ARRIBA * altos[nombre])})")
+          f"(lado de arriba de la región: y = {int(ROI_Y_ARRIBA * alto)})")
 
-# --- Filtro de pendiente: el frame con más segmentos descartados ----------------------
+# --- Filtro de pendiente --------------------------------------------------------------
+# Frame con más segmentos descartados por el filtro, en los dos videos.
+caso_cantidad = 0
+for nombre in VIDEOS:
+    for numero, segmentos in enumerate(segmentos_por_frame[nombre]):
+        descartados = contar_por_lado(segmentos)["descartado"]
+        if descartados > caso_cantidad:
+            caso_cantidad = descartados
+            caso_video = nombre
+            caso_numero = numero
+caso_segmentos = segmentos_por_frame[caso_video][caso_numero]
+caso_frame = leer_frame(caso_video, caso_numero)
+
 print(f"\n=== Filtro de pendiente: frame {caso_numero} de {caso_video}, con {caso_cantidad} segmentos descartados ===")
 print("  x1   y1   x2   y2  pendiente")
 for segmento in sorted(caso_segmentos):
@@ -470,33 +465,54 @@ for lado in LADOS:
 
 plt.figure(figsize=(14, 4.5))
 plt.subplot(121)
-mostrar_frame(imagen_sin_filtro, "Sin el filtro: los segmentos descartados (rojo) entran al promedio")
+mostrar_frame(imagen_sin_filtro, "Sin el filtro de pendiente")
 plt.subplot(122)
-mostrar_frame(imagen_con_filtro, f"Con el filtro de pendiente: frame {caso_numero} de {caso_video}")
-plt.tight_layout()
-plt.savefig(CARPETA_SALIDA / "06_filtro_de_pendiente.png", dpi=120, bbox_inches="tight")
-plt.show()
+mostrar_frame(imagen_con_filtro, "Con el filtro de pendiente")
+guardar_figura("06_filtro_de_pendiente.png")
+
+# Pendiente, en valor absoluto, de todos los segmentos de los dos videos.
+aceptadas = []
+menores = []  # descartadas por el mínimo
+mayores = []  # descartadas por el máximo
+for nombre in VIDEOS:
+    for numero, segmentos in enumerate(segmentos_por_frame[nombre]):
+        for segmento in segmentos:
+            m = abs(pendiente(segmento))
+            if m < PENDIENTE_MIN:
+                if not menores or m > max(menores):  # el descartado de más pendiente hasta ahora
+                    mayor_descartado = f"{segmento}, frame {numero} de {nombre}"
+                menores.append(m)
+            elif m > PENDIENTE_MAX:
+                mayores.append(m)
+            else:
+                aceptadas.append(m)
+print("\nPendiente de los segmentos de los dos videos, en valor absoluto:")
+print(f"  aceptados: {len(aceptadas)}, el de menor pendiente con {min(aceptadas):.2f}")
+print(f"  descartados por ser mayores a {PENDIENTE_MAX}: {len(mayores)}")
+print(f"  descartados por ser menores a {PENDIENTE_MIN}: {len(menores)}, el de mayor pendiente con {max(menores):.2f}")
+print(f"  ese segmento: {mayor_descartado}")
 
 # --- Umbral de Hough ------------------------------------------------------------------
 print("\n=== Umbral de Hough ===")
 print("Video   Umbral  Frames sin izquierda  Frames sin derecha  Segmentos por frame  Descartados")
-for fila in filas_umbral:
-    print(fila)
+for nombre, umbral, sin_izquierda, sin_derecha, por_frame, descartados in filas_umbral:
+    print(f"{nombre:6s}  {umbral:6d}  {sin_izquierda:20d}  {sin_derecha:18d}  {por_frame:19.1f}  {descartados:11d}")
 print(f"Umbral elegido: {HOUGH_UMBRAL}")
 
 # --- Promedio temporal ----------------------------------------------------------------
 print("\n=== Promedio temporal ===")
-print("Movimiento medio entre frames, en px, del punto donde la recta corta el borde inferior:")
+print("Movimiento medio entre frames, en px, del punto donde la recta corta el borde inferior,")
+print("según la cantidad de frames que se promedian:")
 encabezado = "Video   Lado       "
 for cantidad in PROMEDIOS_PRUEBA:
-    encabezado += f"{cantidad:4d} frames"
+    encabezado += f"{cantidad:11d}"
 print(encabezado)
 for nombre in VIDEOS:
     for lado in LADOS:
         fila = f"{nombre:6s}  {lado:9s}  "
         for cantidad in PROMEDIOS_PRUEBA:
             suaves = rectas_suavizadas(rectas_por_frame[nombre][lado], cantidad)
-            fila += f"{salto_medio(suaves, altos[nombre]):11.1f}"
+            fila += f"{salto_medio(suaves, alto):11.1f}"
         print(fila)
 # El promedio de las últimas N rectas muestra, en promedio, dónde estaba la línea (N - 1) / 2 frames antes.
 fila = "Atraso, en frames  "
@@ -504,24 +520,22 @@ for cantidad in PROMEDIOS_PRUEBA:
     fila += f"{(cantidad - 1) / 2:11.1f}"
 print(fila)
 
-plt.figure(figsize=(14, 7))
+plt.figure(figsize=(14, 8))
 panel = 1
 for nombre in VIDEOS:
     for lado in LADOS:
         plt.subplot(2, 2, panel)
         rectas_lado = rectas_por_frame[nombre][lado]
-        x_detectadas = [x_en(recta, altos[nombre]) for recta in rectas_lado]
-        x_dibujadas = [x_en(recta, altos[nombre]) for recta in rectas_suavizadas(rectas_lado, FRAMES_PROMEDIO)]
+        x_detectadas = [x_en(recta, alto) for recta in rectas_lado]
+        x_dibujadas = [x_en(recta, alto) for recta in rectas_suavizadas(rectas_lado, FRAMES_PROMEDIO)]
         plt.plot(x_detectadas, color="gray", linewidth=1, label="Recta de cada frame")
         plt.plot(x_dibujadas, color="blue", label=f"Promedio de {FRAMES_PROMEDIO} frames")
         plt.title(f"{nombre}, {lado}")
         plt.xlabel("Frame")
-        plt.ylabel("x en el borde inferior (px)")
-        plt.legend(fontsize=9)
+        plt.ylabel("x abajo (px)")
+        plt.legend(fontsize=12)
         panel += 1
-plt.tight_layout()
-plt.savefig(CARPETA_SALIDA / "07_promedio_temporal.png", dpi=120, bbox_inches="tight")
-plt.show()
+guardar_figura("07_promedio_temporal.png")
 
 
 # ======================================================================================
@@ -583,8 +597,6 @@ for nombre, numero, captura in capturas:
     plt.subplot(2, 3, panel)
     mostrar_frame(captura, f"{nombre}, frame {numero}")
     panel += 1
-plt.tight_layout()
-plt.savefig(CARPETA_SALIDA / "08_resultado.png", dpi=120, bbox_inches="tight")
-plt.show()
+guardar_figura("08_resultado.png")
 
 print(f"\nFiguras y videos guardados en: {CARPETA_SALIDA}")
